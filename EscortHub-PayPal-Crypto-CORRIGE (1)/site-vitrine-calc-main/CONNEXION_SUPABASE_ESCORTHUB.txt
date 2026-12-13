@@ -1,0 +1,16 @@
+CONNEXION SUPABASE — ESCORTHUB
+
+Projet Supabase : https://lttoxyhgjkidnpwiowvc.supabase.co
+URL à utiliser dans le code : https://lttoxyhgjkidnpwiowvc.supabase.co
+Clé Publishable : sb_publishable_Q7xQpdF7XcROhqERkLO0lA_pUC4i0tl
+
+La connexion côté navigateur est configurée dans config.js.
+Le backend server.js exige aussi une clé secrète Supabase côté serveur :
+SUPABASE_URL=https://lttoxyhgjkidnpwiowvc.supabase.co
+SUPABASE_SECRET_KEY=À renseigner dans les variables d'environnement de l'hébergeur (Vercel/Render/etc.).
+
+IMPORTANT : ne jamais mettre la clé secrète/service_role dans config.js, dans le navigateur, ni la partager dans une conversation.
+
+La base de données neuve n'est pas encore initialisée : les fichiers SQL n'ont PAS été exécutés.
+Ne lance pas tous les fichiers SQL au hasard. Il faudra vérifier le schéma et appliquer la migration appropriée dans l'ordre.
+Le fichier supabase/MIGRATION_FIX_DESGFXQ.sql concerne l'ancien projet et ne doit pas être exécuté sur le nouveau projet.
