@@ -299,6 +299,151 @@ app.get("/api/ads", async (req, res) => {
   if (error) return res.status(500).json({ error: error.message });
   res.json({ ads: data || [] });
 });
+
+// --- GEOLOCALISATION DES ANNONCES ---
+app.post("/api/ads/:id/location-check", async (req, res) => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+
+  try {
+    const adId = req.params.id;
+    const city = String(req.body.declaredCity || "").trim();
+    const latitude = Number(req.body.latitude);
+    const longitude = Number(req.body.longitude);
+    const accuracy = req.body.accuracy == null
+      ? null
+      : Number(req.body.accuracy);
+
+    if (!city || city.length > 120) {
+      return res.status(400).json({
+        error: "Ville déclarée invalide."
+      });
+    }
+
+    if (
+      !Number.isFinite(latitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      !Number.isFinite(longitude) ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      return res.status(400).json({
+        error: "Coordonnées GPS invalides."
+      });
+    }
+
+    if (
+      accuracy !== null &&
+      (!Number.isFinite(accuracy) || accuracy < 0)
+    ) {
+      return res.status(400).json({
+        error: "Précision GPS invalide."
+      });
+    }
+
+    // Vérifier que l'annonce appartient à l'utilisateur
+    const { data: ad, error: adError } = await supabaseAdmin
+      .from("ads")
+      .select("id,user_id")
+      .eq("id", adId)
+      .maybeSingle();
+
+    if (adError) {
+      return res.status(500).json({ error: adError.message });
+    }
+
+    if (!ad || ad.user_id !== user.id) {
+      return res.status(404).json({
+        error: "Annonce introuvable ou accès refusé."
+      });
+    }
+
+    // Enregistrer le contrôle comme étant en attente
+    const { data: check, error: checkError } = await supabaseAdmin
+      .from("ad_location_checks")
+      .insert({
+        ad_id: adId,
+        user_id: user.id,
+        latitude,
+        longitude,
+        accuracy_m: accuracy,
+        result: "pending",
+        reason: "En attente de vérification administrative."
+      })
+      .select("id,result,created_at")
+      .single();
+
+    if (checkError) {
+      return res.status(500).json({ error: checkError.message });
+    }
+
+    // Enregistrer la ville déclarée
+    const { error: updateError } = await supabaseAdmin
+      .from("ads")
+      .update({
+        declared_city: city,
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", adId)
+      .eq("user_id", user.id);
+
+    if (updateError) {
+      await supabaseAdmin
+        .from("ad_location_checks")
+        .delete()
+        .eq("id", check.id);
+
+      return res.status(500).json({ error: updateError.message });
+    }
+
+    return res.status(201).json({
+      message: "Localisation enregistrée. Vérification en attente.",
+      check
+    });
+
+  } catch (error) {
+    console.error("Erreur géolocalisation:", error);
+    return res.status(500).json({
+      error: "Erreur lors de l'enregistrement de la localisation."
+    });
+  }
+});
+
+// Consultation des contrôles par l'administrateur uniquement
+app.get("/api/admin/ad-location-checks", async (req, res) => {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+
+  const { data: checks, error } = await supabaseAdmin
+    .from("ad_location_checks")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+
+  const adIds = [...new Set((checks || []).map(item => item.ad_id))];
+
+  let ads = [];
+
+  if (adIds.length) {
+    const { data, error: adsError } = await supabaseAdmin
+      .from("ads")
+      .select("id,title,declared_city,status,user_id")
+      .in("id", adIds);
+
+    if (adsError) {
+      return res.status(500).json({ error: adsError.message });
+    }
+
+    ads = data || [];
+  }
+
+  return res.json({ checks: checks || [], ads });
+});
+
 app.post("/api/ads", async (req, res) => {
   const user = await requireUser(req, res);
   if (!user) return;
