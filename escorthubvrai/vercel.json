@@ -1,0 +1,24 @@
+
+{
+  "rewrites": [
+    {
+      "source": "/ugc-flow",
+      "destination": "https://ugcflow-drab.vercel.app/"
+    },
+    {
+      "source": "/ugc-flow/:path*",
+      "destination": "https://ugcflow-drab.vercel.app/:path*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ]
+}
